@@ -1,5 +1,6 @@
 import React from 'react';
 import { ExternalLink, CheckCircle, AlertTriangle, DollarSign, Award, Target, MapPin } from 'lucide-react';
+import AIEstimateBadge from './AIEstimateBadge';
 
 export default function VendorCard({ vendor }) {
   if (!vendor) return null;
@@ -86,7 +87,7 @@ export default function VendorCard({ vendor }) {
         {vendor.risk_reasoning && (
           <div>
             <h4 className="flex items-center text-sm font-bold text-gray-900 mb-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500 mr-2" /> Risk Profile Analysis
+              <AlertTriangle className="w-4 h-4 text-amber-500 mr-2" /> Risk Profile Analysis <AIEstimateBadge />
             </h4>
             <p className="text-sm text-gray-600 leading-relaxed bg-amber-50/50 p-4 rounded-lg border border-amber-100/50">
               {vendor.risk_reasoning}
@@ -97,7 +98,7 @@ export default function VendorCard({ vendor }) {
         {vendor.reliability_reasoning && (
           <div>
             <h4 className="flex items-center text-sm font-bold text-gray-900 mb-2">
-              <CheckCircle className="w-4 h-4 text-green-500 mr-2" /> Reliability Assessment
+              <CheckCircle className="w-4 h-4 text-green-500 mr-2" /> Reliability Assessment <AIEstimateBadge />
             </h4>
             <p className="text-sm text-gray-600 leading-relaxed bg-green-50/50 p-4 rounded-lg border border-green-100/50">
               {vendor.reliability_reasoning}

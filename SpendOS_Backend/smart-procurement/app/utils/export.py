@@ -26,6 +26,7 @@ class ProcurementExporter:
         writer.writerow(["Incoterms", session.incoterms or "N/A"])
         writer.writerow(["Deadline (Days)", session.delivery_deadline_days or "N/A"])
         writer.writerow(["Date", session.created_at.strftime("%Y-%m-%d %H:%M:%S")])
+        writer.writerow(["Note", "Scores and vendor details are AI estimates. Check them with the vendor."])
         writer.writerow([])
         
         # 2. AI Recommendation Summary

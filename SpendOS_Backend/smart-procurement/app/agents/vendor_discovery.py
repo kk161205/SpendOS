@@ -20,6 +20,8 @@ MODEL_CFG = get_model_for_node(WorkflowNode.VENDOR_DISCOVERY)
 
 from app.agents.prompts import VENDOR_DISCOVERY_SYSTEM as SYSTEM_PROMPT
 
+MIN_PLAUSIBLE_REVENUE_USD = 1000
+
 
 async def vendor_discovery_node(state: ProcurementWorkflowState) -> ProcurementWorkflowState:
     """
@@ -236,7 +238,7 @@ def _dict_to_vendor_data(d: dict, index: int) -> VendorData:
         website=d.get("website"),
         description=d.get("description"),
         years_in_business=_safe_int(d.get("years_in_business")),
-        annual_revenue_usd=_safe_float(d.get("annual_revenue_usd")),
+        annual_revenue_usd=_safe_revenue(d.get("annual_revenue_usd")),
         employee_count=_safe_int(d.get("employee_count")),
         is_publicly_traded=bool(d.get("is_publicly_traded", False)),
         certifications=certs,
@@ -248,6 +250,18 @@ def _dict_to_vendor_data(d: dict, index: int) -> VendorData:
         review_count=_safe_int(d.get("review_count")),
         on_time_delivery_rate=_safe_float(d.get("on_time_delivery_rate")),
     )
+
+
+def _safe_revenue(val) -> float | None:
+    """Annual revenue in dollars, or None when the figure can't be real.
+
+    The model sometimes answers in millions ("2" for $2 million), which the
+    risk step would read as a company earning $2 a year.
+    """
+    revenue = _safe_float(val)
+    if revenue is None or revenue < MIN_PLAUSIBLE_REVENUE_USD:
+        return None
+    return revenue
 
 
 def _safe_float(val) -> float | None:

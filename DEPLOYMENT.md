@@ -84,8 +84,7 @@ SpendOS keeps its keys in that database, and its queue and channel names start w
    - **Framework Preset**: Vite
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
-4. Add Environment Variable:
-   - `VITE_API_BASE_URL` = `https://your-render-service.onrender.com/api`
+4. In `SpendOS_Frontend/vercel.json`, set the `/api` rewrite to your Render service's address. The site calls its own `/api` path and Vercel forwards it, so sign-in cookies also work in Safari and private windows. No environment variable is needed.
 5. Deploy.
 
 > [!TIP]

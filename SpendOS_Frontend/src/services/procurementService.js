@@ -1,4 +1,4 @@
-import api from './api';
+import api, { API_BASE_URL } from './api';
 
 export const procurementService = {
   async analyze(requirements) {
@@ -23,7 +23,7 @@ export const procurementService = {
   },
 
   getAnalysisEventSource(taskId) {
-    const url = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api"}/procurement/events/${taskId}`;
+    const url = `${API_BASE_URL}/procurement/events/${taskId}`;
     return new EventSource(url, { withCredentials: true });
   },
   

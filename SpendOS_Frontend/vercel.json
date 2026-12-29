@@ -1,5 +1,10 @@
 {
+  "buildCommand": "VITE_API_BASE_URL=/api npm run build",
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://spendos.onrender.com/api/:path*"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"

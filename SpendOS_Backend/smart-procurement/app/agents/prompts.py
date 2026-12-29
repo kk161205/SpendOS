@@ -14,7 +14,7 @@ of vendor objects. Each object MUST have these keys:
     "website": "<url or null>",
     "description": "<1-2 sentence description of what they sell>",
     "years_in_business": <integer estimate or null>,
-    "annual_revenue_usd": <float estimate or null>,
+    "annual_revenue_usd": <full US dollars, e.g. 2500000 and never 2.5 for 2.5 million, or null>,
     "employee_count": <integer estimate or null>,
     "is_publicly_traded": <true/false>,
     "certifications": ["<cert1>", "<cert2>"],
