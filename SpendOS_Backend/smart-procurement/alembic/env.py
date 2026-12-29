@@ -24,7 +24,7 @@ sync_url = settings.database_url.replace("+asyncpg", "")
 if "neon.tech" in sync_url and "sslmode" not in sync_url:
     separator = "&" if "?" in sync_url else "?"
     sync_url += f"{separator}sslmode=require"
-config.set_main_option("sqlalchemy.url", sync_url)
+config.set_main_option("sqlalchemy.url", sync_url.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 if config.config_file_name is not None:

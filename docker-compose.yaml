@@ -41,7 +41,7 @@ services:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-root}@db:5432/${POSTGRES_DB:-smart_procurement}
       - REDIS_URL=redis://redis:6379
       - GROQ_API_KEY=${GROQ_API_KEY}
-      - SERPAPI_API_KEY=${SERPAPI_API_KEY}
+      - SERP_API_KEY=${SERP_API_KEY}
       - SECRET_KEY=${SECRET_KEY}
     ports:
       - "8000:8000"
@@ -61,7 +61,7 @@ services:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-root}@db:5432/${POSTGRES_DB:-smart_procurement}
       - REDIS_URL=redis://redis:6379
       - GROQ_API_KEY=${GROQ_API_KEY}
-      - SERPAPI_API_KEY=${SERPAPI_API_KEY}
+      - SERP_API_KEY=${SERP_API_KEY}
       - SECRET_KEY=${SECRET_KEY}
     command: arq app.worker.WorkerSettings
 

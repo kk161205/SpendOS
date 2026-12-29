@@ -89,6 +89,7 @@ async def _enrich_vendor(vendor: VendorData) -> VendorData:
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
         temperature=MODEL_CFG.temperature,
+        max_tokens=MODEL_CFG.max_tokens,
     )
     # Strip markdown fences if present
     clean = clean_llm_output(response)

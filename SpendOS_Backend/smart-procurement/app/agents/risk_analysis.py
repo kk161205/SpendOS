@@ -88,6 +88,7 @@ async def _analyze_risk(vendor: VendorData, req):
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
         temperature=MODEL_CFG.temperature,
+        max_tokens=MODEL_CFG.max_tokens,
     )
 
     # Strip markdown fences if present

@@ -18,6 +18,7 @@ import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.auth import get_current_user
+from app.queue import task_channel
 from app.models.task import ProcurementTask
 from app.models.procurement import ProcurementSession
 from app.services.procurement_service import ProcurementService
@@ -128,8 +129,8 @@ async def task_events(
         # 2. Subscribe to Redis for future updates
         pool = request.app.state.arq_pool
         async with pool.pubsub() as pubsub:
-            await pubsub.subscribe(f"task_updates:{task_id}")
-            logger.info(f"[sse] Subscribed to task_updates:{task_id}")
+            await pubsub.subscribe(task_channel(task_id))
+            logger.info(f"[sse] Subscribed to updates for {task_id}")
 
             try:
                 while True:
@@ -150,7 +151,7 @@ async def task_events(
                     
                     await asyncio.sleep(0.1)
             finally:
-                await pubsub.unsubscribe(f"task_updates:{task_id}")
+                await pubsub.unsubscribe(task_channel(task_id))
 
     return StreamingResponse(
         event_generator(),

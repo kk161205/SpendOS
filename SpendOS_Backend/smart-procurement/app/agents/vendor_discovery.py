@@ -174,6 +174,7 @@ async def _extract_vendors_from_results(
             system_prompt=SYSTEM_PROMPT,
             user_prompt=user_prompt,
             temperature=MODEL_CFG.temperature,
+            max_tokens=MODEL_CFG.max_tokens,
         )
 
         logger.debug(f"[vendor_discovery] Raw LLM response (first 500 chars): {response[:500]}")

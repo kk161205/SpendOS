@@ -3,6 +3,9 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react';
 
+// Public demo account, created by the backend's scripts/seed_demo.py. Not a secret.
+const DEMO_ACCOUNT = { email: 'demo@spendos.example', password: 'Try-SpendOS-1' };
+
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,18 +18,22 @@ export default function LoginPage() {
   
   const from = location.state?.from?.pathname || '/dashboard';
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const signIn = async (withEmail, withPassword) => {
     setError('');
     setIsSubmitting(true);
 
-    const result = await login(email, password);
+    const result = await login(withEmail, withPassword);
     if (result.success) {
       navigate(from, { replace: true });
     } else {
       setError(result.error);
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    signIn(email, password);
   };
 
   return (
@@ -126,6 +133,14 @@ export default function LoginPage() {
                     <ArrowRight className="ml-2 h-4 w-4 opacity-70 group-hover:opacity-100 transition-opacity" />
                   </>
                 )}
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => signIn(DEMO_ACCOUNT.email, DEMO_ACCOUNT.password)}
+                className="mt-3 w-full py-2.5 px-4 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                Try the demo account
               </button>
             </div>
           </form>

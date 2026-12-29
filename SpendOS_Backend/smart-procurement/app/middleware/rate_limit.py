@@ -45,5 +45,5 @@ def _get_rate_limit_key(request: Request) -> str:
 limiter = Limiter(
     key_func=_get_rate_limit_key,
     default_limits=[f"{settings.rate_limit_per_minute}/minute"],
-    storage_uri=settings.redis_url,
+    storage_uri=settings.redis_dsn,
 )

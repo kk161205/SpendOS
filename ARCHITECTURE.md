@@ -17,7 +17,6 @@ graph TB
     subgraph API["API Gateway Layer (FastAPI)"]
         CORS["CORS Middleware"]
         SEC["Security Headers Middleware"]
-        RL["Rate Limiter (SlowAPI)"]
         AUTH["JWT Auth (HttpOnly Cookies + CSRF)"]
         ROUTES["API Routers (Auth / Procurement)"]
     end
@@ -27,12 +26,12 @@ graph TB
         GRAPH["LangGraph Orchestrator"]
     end
 
-    subgraph AI["AI Nodes (Parallel)"]
+    subgraph AI["AI Nodes"]
         DISC["Vendor Discovery (SerpAPI)"]
-        ENR["Data Enrichment (Groq/Compound)"]
-        RISK["Risk Analysis (Qwen 32B)"]
-        REL["Reliability Scoring (Llama 3.1)"]
-        EXP["Explanation (Llama 3.3)"]
+        ENR["Data Enrichment (GPT-OSS 20B)"]
+        RISK["Risk Analysis (Qwen 3.8 27B)"]
+        REL["Reliability Scoring (GPT-OSS 120B)"]
+        EXP["Explanation (GPT-OSS 120B)"]
     end
 
     subgraph Storage["Data Layer"]
@@ -40,7 +39,7 @@ graph TB
         REDIS["Redis (Pub/Sub + Queue)"]
     end
 
-    UI --> CORS --> SEC --> RL --> AUTH --> ROUTES
+    UI --> CORS --> SEC --> AUTH --> ROUTES
     SSE --> ROUTES
     ROUTES -->|"Enqueue Job"| REDIS
     ARQ -->|"Poll Jobs"| REDIS
@@ -77,9 +76,9 @@ SpendOS is designed as a **decoupled asynchronous platform** consisting of four 
 - **Workflow Steps**:
   1. **Discovery Node**: Uses SerpAPI for live web searching.
   2. **Enrichment Node**: Synthesizes search snippets into structured vendor profiles.
-  3. **Risk/Reliability Nodes**: Parallelized scoring using `asyncio.gather` for near-instant analysis across all discovered vendors.
+  3. **Risk/Reliability Nodes**: Score one vendor at a time, with a short pause between calls, to stay inside the free-tier rate limits.
   4. **Explanation Node**: Generates the final executive summary for the user.
-- **Load Balancing**: Distributes token usage across multiple models (Llama 3.3, Qwen 32B, Llama 3.1) to achieve a combined **94,000 TPM** throughput.
+- **Load Balancing**: Spreads calls over three models (GPT-OSS 120B, GPT-OSS 20B, Qwen 3.8 27B), because Groq limits each model separately.
 
 ---
 
@@ -154,7 +153,7 @@ SpendOS implements a multi-layered defense strategy:
 |---|---|---|
 | **Authentication** | JWT in HttpOnly cookies | `app/auth.py` — bcrypt password hashing, access + refresh tokens |
 | **CSRF Protection** | Double-Submit Cookie pattern | CSRF token in cookie + `X-CSRF-Token` header validation |
-| **Rate Limiting** | SlowAPI (per-user / per-IP) | `app/middleware/rate_limit.py` — 30 req/min default |
+| **Quota Protection** | Daily limit per account | `app/services/procurement_service.py` — 5 new analyses in 24 hours by default |
 | **Security Headers** | OWASP best practices | `app/middleware/security_headers.py` — HSTS, X-Frame-Options, CSP |
 | **Input Validation** | Pydantic schemas | All request payloads validated with strict types and constraints |
 | **SQL Injection** | SQLAlchemy ORM | Parameterized queries throughout, no raw SQL |
@@ -165,7 +164,7 @@ SpendOS implements a multi-layered defense strategy:
 ## ⚡ Performance Optimizations
 
 - **Pydantic Validation**: All LLM outputs are strictly validated against Pydantic schemas.
-- **Hybrid Load Balancing**: High-throughput models (Groq/Compound) handle bulk data, while versatile models (Llama 3.3) handle complex reasoning.
+- **Hybrid Load Balancing**: GPT-OSS 20B handles the bulk enrichment, while GPT-OSS 120B extracts vendors and writes the recommendation.
 - **Regex Extraction**: Custom sanitization prevents "Heuristic Fallbacks" by robustly isolating JSON from chatty LLM outputs.
 - **Procurement Caching**: Identical requests are deduplicated using SHA-256 hashing to avoid redundant AI pipeline executions.
 - **Connection Pooling**: SQLAlchemy async engine with `pool_size=20` and `pool_pre_ping=True` for resilient database connections.

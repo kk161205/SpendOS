@@ -1,24 +1,32 @@
+# Render Blueprint for the SpendOS API (see DEPLOYMENT.md).
+# Render allows one free Key Value (Redis) instance per workspace. SpendOS can
+# share an existing one: REDIS_DB keeps its keys in a database of their own, and
+# its queue and channels are prefixed with "spendos:". Both services must be in
+# the same workspace and region for the internal Redis URL to work.
 services:
-  - type: redis
-    name: spendos-redis
-    plan: free
-
   - type: web
-    name: spendos-api
-    env: python
-    buildCommand: "pip install -r requirements.txt"
-    startCommand: "cd SpendOS_Backend/smart-procurement && python -m scripts.run_worker & uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"
+    name: spendos
+    runtime: python
+    region: singapore
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: bash SpendOS_Backend/smart-procurement/start.sh
+    healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
-        sync: false
+        sync: false # Neon connection string, pasted as it is
       - key: REDIS_URL
-        fromService:
-          type: redis
-          name: spendos-redis
-          property: connectionString
+        sync: false # Internal URL of the Key Value instance
+      - key: REDIS_DB
+        value: "5"
       - key: SECRET_KEY
         generateValue: true
       - key: GROQ_API_KEY
         sync: false
       - key: SERP_API_KEY
         sync: false
+      # Public demo login, also shown in the README. Not a secret.
+      - key: DEMO_EMAIL
+        value: demo@spendos.example
+      - key: DEMO_PASSWORD
+        value: Try-SpendOS-1

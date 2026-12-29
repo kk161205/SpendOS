@@ -50,19 +50,30 @@ import threading
 _llm_cache = {}
 _llm_cache_lock = threading.Lock()
 
-def get_groq_llm(model_name: str, temperature: float = 0.1) -> ChatGroq:
+def _reasoning_options(model_name: str) -> dict:
+    """Keep reasoning short and out of the answer: it counts against max_tokens."""
+    if model_name.startswith("openai/gpt-oss"):
+        return {"reasoning_effort": "low", "include_reasoning": False}
+    if model_name.startswith("qwen/"):
+        return {"reasoning_effort": "none"}
+    return {}
+
+
+def get_groq_llm(model_name: str, temperature: float = 0.1, max_tokens: int | None = None) -> ChatGroq:
     """
     Instantiate or retrieve a cached ChatGroq LLM for the given model and temperature.
     Uses a thread-safe dictionary to avoid reinitialization overhead on every call.
     """
-    cache_key = (model_name, temperature)
+    max_tokens = max_tokens or settings.llm_max_tokens
+    cache_key = (model_name, temperature, max_tokens)
     
     with _llm_cache_lock:
         if cache_key not in _llm_cache:
             _llm_cache[cache_key] = ChatGroq(
                 model=model_name,
                 temperature=temperature,
-                max_tokens=settings.llm_max_tokens,
+                max_tokens=max_tokens,
+                model_kwargs=_reasoning_options(model_name),
                 groq_api_key=settings.groq_api_key,
             )
         return _llm_cache[cache_key]
@@ -80,11 +91,12 @@ async def invoke_llm(
     system_prompt: str,
     user_prompt: str,
     temperature: float = 0.1,
+    max_tokens: int | None = None,
 ) -> str:
     """
     Invoke a Groq LLM and return the text response with automatic retries.
     """
-    llm = get_groq_llm(model_name, temperature)
+    llm = get_groq_llm(model_name, temperature, max_tokens)
     messages = [
         SystemMessage(content=system_prompt),
         HumanMessage(content=user_prompt),

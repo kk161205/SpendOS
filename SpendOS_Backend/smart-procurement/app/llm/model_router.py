@@ -23,6 +23,7 @@ class WorkflowNode(str, Enum):
 class NodeModelConfig:
     model_name: str
     temperature: float
+    max_tokens: int = settings.llm_max_tokens_short
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -34,6 +35,7 @@ NODE_MODEL_MAP: dict[WorkflowNode, NodeModelConfig] = {
     WorkflowNode.VENDOR_DISCOVERY: NodeModelConfig(
         model_name=settings.llm_vendor_discovery,
         temperature=settings.llm_temperature_discovery,
+        max_tokens=settings.llm_max_tokens,
     ),
     WorkflowNode.VENDOR_ENRICHMENT: NodeModelConfig(
         model_name=settings.llm_vendor_enrichment,
