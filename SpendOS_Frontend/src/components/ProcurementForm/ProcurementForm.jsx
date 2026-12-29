@@ -447,8 +447,8 @@ export default function ProcurementForm() {
           <div className="glass-card p-6 sm:p-8 rounded-2xl border-brand-200 bg-brand-50/30 animate-fade-in">
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm font-bold text-brand-800">
-                {pollingStatus === 'pending' ? 'Initializing AI Agents...' : 
-                 pollingStatus === 'processing' ? 'Evaluating Global Vendors...' : 
+                {pollingStatus === 'pending' ? 'Waiting in the queue...' : 
+                 pollingStatus === 'processing' ? 'Evaluating vendors. This usually takes a minute or two...' : 
                  pollingStatus === 'completed' ? 'Finalizing Results...' : 'Analyzing...'}
               </span>
               <span className="text-sm font-medium text-brand-600">{progress}%</span>

@@ -5,14 +5,14 @@ import json
 import logging
 from typing import List
 from serpapi import GoogleSearch
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_exponential
 
 from app.graph.state import ProcurementWorkflowState, VendorData
 from app.llm.groq_client import invoke_llm
 from app.llm.model_router import WorkflowNode, get_model_for_node
 from app.utils.sanitization import clean_llm_output
 from app.config import get_settings
-from app.exceptions import VendorDiscoveryError
+from app.exceptions import AIBusyError, VendorDiscoveryError
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -44,6 +44,8 @@ async def vendor_discovery_node(state: ProcurementWorkflowState) -> ProcurementW
         logger.info(f"[vendor_discovery] Discovered {len(vendors)} vendors.")
         return state
 
+    except AIBusyError as e:
+        raise VendorDiscoveryError(str(e)) from e
     except Exception as e:
         logger.error(f"[vendor_discovery] Final error after retries: {e}")
         raise VendorDiscoveryError(f"Vendor discovery process failed completely: {str(e)}") from e
@@ -137,7 +139,12 @@ async def _execute_serp_query(query: str) -> List[dict]:
     return organic
 
 
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10), reraise=True)
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(min=1, max=10),
+    retry=retry_if_not_exception_type(AIBusyError),
+    reraise=True,
+)
 async def _extract_vendors_from_results(
     search_results: List[dict], req
 ) -> List[VendorData]:
@@ -174,6 +181,7 @@ async def _extract_vendors_from_results(
             system_prompt=SYSTEM_PROMPT,
             user_prompt=user_prompt,
             temperature=MODEL_CFG.temperature,
+            max_tokens=MODEL_CFG.max_tokens,
         )
 
         logger.debug(f"[vendor_discovery] Raw LLM response (first 500 chars): {response[:500]}")
@@ -207,8 +215,9 @@ async def _extract_vendors_from_results(
         logger.error(f"[vendor_discovery] JSON parse error: {e}. Raw response: {response[:500] if 'response' in dir() else 'N/A'}")
         return []
     except Exception as e:
-        logger.error(f"[vendor_discovery] LLM extraction failed: {e}", exc_info=True)
-        return []
+        # An outage must not be saved as "no vendors found"
+        logger.error(f"[vendor_discovery] LLM extraction failed: {e}")
+        raise
 
 
 def _dict_to_vendor_data(d: dict, index: int) -> VendorData:

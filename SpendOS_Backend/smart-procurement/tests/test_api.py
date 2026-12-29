@@ -20,7 +20,7 @@ class TestHealth:
     async def test_health_endpoint_returns_200(self, client):
         # Mock the ARQ pool that the health check uses
         mock_pool = AsyncMock()
-        mock_pool.all_job_definitions = AsyncMock(return_value=[])
+        mock_pool.ping = AsyncMock(return_value=True)
         app.state.arq_pool = mock_pool
         
         resp = await client.get("/health")

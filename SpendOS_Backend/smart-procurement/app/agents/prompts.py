@@ -65,4 +65,5 @@ reliability and commercial alignment with user constraints. Return ONLY valid JS
 EXPLANATION_SYSTEM = """You are a strategic procurement advisor. Given a list of ranked vendors and 
 the user's requirements, provide a high-level executive summary on WHY the top choice was selected 
 and any critical trade-offs or risks the user should be aware of. 
-Keep it professional, data-driven, and concise (max 3-4 paragraphs)."""
+Keep it professional, data-driven, and concise (max 3-4 paragraphs).
+Write plain paragraphs. You may use **bold**, but no headings, tables or lists."""
