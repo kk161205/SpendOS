@@ -225,8 +225,8 @@ All configurable in `.env`:
 | `SECRET_KEY`                  | required               | JWT signing key                        |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | 60                     | JWT expiry                             |
 | `RATE_LIMIT_PER_MINUTE`       | 30                     | API rate limit                         |
-| `LLM_VENDOR_DISCOVERY`        | `llama-3.1-8b-instant` | Discovery model                        |
-| `LLM_VENDOR_ENRICHMENT`       | `llama-3.1-8b-instant` | Enrichment model                       |
-| `LLM_RISK_ANALYSIS`           | `llama-3.1-8b-instant` | Risk model                             |
-| `LLM_RELIABILITY_ANALYSIS`    | `llama-3.1-8b-instant` | Reliability model                      |
-| `LLM_EXPLANATION`             | `llama-3.1-8b-instant` | Explanation model                      |
+| `LLM_VENDOR_DISCOVERY`        | `openai/gpt-oss-120b` | Discovery model                        |
+| `LLM_VENDOR_ENRICHMENT`       | `openai/gpt-oss-20b` | Enrichment model                       |
+| `LLM_RISK_ANALYSIS`           | `qwen/qwen3.8-27b` | Risk model                             |
+| `LLM_RELIABILITY_ANALYSIS`    | `openai/gpt-oss-120b` | Reliability model                      |
+| `LLM_EXPLANATION`             | `openai/gpt-oss-120b` | Explanation model                      |

@@ -32,7 +32,8 @@ export default function RegisterPage() {
     const result = await register(email, password, fullName);
     
     if (result.success) {
-      navigate('/login', { replace: true });
+      // register() has already signed the new user in
+      navigate('/dashboard', { replace: true });
     } else {
       setError(result.error);
       setIsSubmitting(false);

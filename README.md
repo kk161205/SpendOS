@@ -8,7 +8,6 @@
   [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
   [![FastAPI](https://img.shields.io/badge/FastAPI-0.111.0-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
   [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
-  [![Throughput](https://img.shields.io/badge/Capacity-94k_TPM-blueviolet?style=for-the-badge)](https://groq.com/)
   [![License](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
 </div>
@@ -17,10 +16,23 @@
 
 ## 🚀 Overview
 
-**SpendOS** is a next-generation procurement engine designed to automate the heavy lifting of supplier vetting. By leveraging a high-throughput **multi-model LLM strategy (94,000 TPM)** and **LangGraph** orchestration, it transforms raw web search results into structured, risk-scored, and ranked vendor portfolios in seconds.
+**SpendOS** is a next-generation procurement engine designed to automate the heavy lifting of supplier vetting. It uses **LangGraph** to run a chain of AI steps, each on the Groq model that suits it, and turns raw web search results into structured, risk-scored and ranked vendor lists.
+
+**Live:** [spend-os.vercel.app](https://spend-os.vercel.app). Create an account to try it. The server sleeps when nobody uses it, so the first sign-in can take a minute or two. Each account can start 5 new analyses a day.
+
+| Ranked vendors | AI recommendation |
+| :---: | :---: |
+| ![Ranked vendors with cost, reliability and risk scores](docs/screenshots/results.png) | ![AI recommendation in plain paragraphs](docs/screenshots/recommendation.png) |
+
+![New analysis form](docs/screenshots/new-analysis.png)
+
+*The screenshots show example data. The vendors in them are invented.*
+
+> [!IMPORTANT]
+> Vendor names and links come from live web search. Where a page gives no figure, the AI **estimates** prices, ratings and company data, so check them with the vendor before you decide.
 
 ### Why SpendOS?
-- **Extreme Speed**: Powered by Groq-accelerated inference and **parallel LangGraph nodes**, achieving a 5x workflow speedup.
+- **Built for free-tier limits**: Work is spread over three Groq models. Analyses run one at a time from a queue, and every AI call waits its turn inside Groq's per-minute limits.
 - **Deep Insights**: Beyond basic search, it performs multi-dimensional risk and reliability scoring.
 - **Production Grade**: Built with an asynchronous task queue (ARQ), robust sanitization, centralized prompt management, and enterprise-level auth logic.
 
@@ -35,8 +47,8 @@ SpendOS follows a decoupled **Service-Worker architecture**:
 3.  **LangGraph Orchestrator**: Manages state across 5 specialized AI nodes:
     - *Vendor Discovery (SerpAPI)*
     - *Data Enrichment*
-    - *Risk Analysis (Parallel)*
-    - *Reliability Scoring (Parallel)*
+    - *Risk Analysis*
+    - *Reliability Scoring*
     - *Final Recommendation*
 4.  **React 19 Frontend**: Real-time progress tracking via Server-Sent Events (SSE).
 
@@ -50,7 +62,7 @@ SpendOS follows a decoupled **Service-Worker architecture**:
 - **Backend**: FastAPI, LangGraph, SQLAlchemy 2.0 (Async), ARQ.
 - **Frontend**: React 19, Vite, Tailwind-ready Vanilla CSS.
 - **Infrastructure**: Redis (Broker), PostgreSQL (Storage), SerpAPI (Search).
-- **Inference**: Groq (Llama 3.3, Qwen 32B, Llama 3.1).
+- **Inference**: Groq (GPT-OSS 120B, GPT-OSS 20B, Qwen 3.8 27B).
 
 ---
 
@@ -118,8 +130,7 @@ SpendOS is production-ready on **Render** (backend) + **Vercel** (frontend) + **
 ### Quick Start (Render Blueprint)
 1. Link your repo to Render.
 2. It will automatically detect `render.yaml`.
-3. Fill in your Secrets and click **Apply**.
-4. Run `alembic upgrade head` from Render's Shell tab.
+3. Fill in your Secrets and click **Apply**. The database tables are created on the first start.
 
 ---
 
@@ -127,7 +138,7 @@ SpendOS is production-ready on **Render** (backend) + **Vercel** (frontend) + **
 
 SpendOS implements enterprise-grade security including:
 - **JWT authentication** with HttpOnly cookies and CSRF double-submit protection
-- **Rate limiting** (30 req/min per user) via SlowAPI
+- **Daily limit** on new analyses per account, to protect the shared API quota
 - **Security headers** (HSTS, X-Frame-Options, X-XSS-Protection, etc.)
 - **Password hashing** with bcrypt + salt
 - **User-scoped authorization** on all data queries

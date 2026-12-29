@@ -15,7 +15,7 @@ async def verify_sse():
     channel = f"task_updates:{task_id}"
     
     # Init ARQ pool for the app state
-    app.state.arq_pool = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+    app.state.arq_pool = await create_pool(RedisSettings.from_dsn(settings.redis_dsn))
     
     # We need a token for auth
     from app.auth import create_access_token

@@ -4,7 +4,6 @@ import logging
 from app.graph.state import ProcurementWorkflowState
 from app.llm.groq_client import invoke_llm
 from app.llm.model_router import WorkflowNode, get_model_for_node
-from app.utils.sanitization import clean_llm_output
 
 logger = logging.getLogger(__name__)
 MODEL_CFG = get_model_for_node(WorkflowNode.EXPLANATION)
@@ -69,8 +68,9 @@ async def _generate_explanation(state: ProcurementWorkflowState) -> str:
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
         temperature=MODEL_CFG.temperature,
+        max_tokens=MODEL_CFG.max_tokens,
     )
-    return clean_llm_output(response)
+    return response.strip()
 
 
 def _fallback_explanation(state: ProcurementWorkflowState) -> str:

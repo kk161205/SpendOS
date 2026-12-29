@@ -1,6 +1,5 @@
 """Reliability Analysis Node for vendor scoring (0-100)."""
 
-import asyncio
 import json
 import logging
 from app.graph.state import ProcurementWorkflowState, VendorData, ScoredVendor
@@ -37,9 +36,8 @@ async def reliability_analysis_node(state: ProcurementWorkflowState) -> Procurem
             sv.reliability_reasoning = "Heuristic fallback due to LLM error."
             sv.reliability_breakdown = {}
 
-    # Run all analyses in parallel using asyncio.gather
-    tasks = [_safe_analyze(sv) for sv in state.scored_vendors]
-    await asyncio.gather(*tasks)
+    for sv in state.scored_vendors:
+        await _safe_analyze(sv)
 
     logger.info(f"[reliability_analysis] Completed for {len(state.scored_vendors)} vendors.")
     return state
@@ -75,6 +73,7 @@ async def _analyze_reliability(vendor: VendorData, req) -> tuple:
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
         temperature=MODEL_CFG.temperature,
+        max_tokens=MODEL_CFG.max_tokens,
     )
     # Strip markdown fences if present
     clean = clean_llm_output(response)

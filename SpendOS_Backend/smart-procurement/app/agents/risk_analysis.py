@@ -1,6 +1,5 @@
 """Risk Analysis Node for vendor scoring (0-100)."""
 
-import asyncio
 import json
 import logging
 from app.graph.state import ProcurementWorkflowState, ScoredVendor, VendorData
@@ -47,8 +46,6 @@ async def risk_analysis_node(state: ProcurementWorkflowState) -> ProcurementWork
     for vendor in state.enriched_vendors:
         scored_vendor = await _safe_analyze(vendor)
         state.scored_vendors.append(scored_vendor)
-        # Small delay to prevent bursting limits
-        await asyncio.sleep(1.5)
     
     logger.info(f"[risk_analysis] Scored risk for {len(state.scored_vendors)} vendors.")
     return state
@@ -88,6 +85,7 @@ async def _analyze_risk(vendor: VendorData, req):
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
         temperature=MODEL_CFG.temperature,
+        max_tokens=MODEL_CFG.max_tokens,
     )
 
     # Strip markdown fences if present

@@ -17,6 +17,7 @@ from arq.connections import RedisSettings
 from sqlalchemy import select
 
 from app.config import get_settings
+from app.queue import QUEUE_NAME, task_channel
 from app.database import async_session_factory
 from app.graph.procurement_graph import run_procurement_workflow
 from app.graph.state import UserRequirements
@@ -24,7 +25,6 @@ from app.models.procurement import ProcurementSession, VendorResult
 from app.models.task import ProcurementTask
 from app.schemas.procurement_schema import ProcurementAnalysisResponse, VendorScoreResponse
 from app.utils.cache_utils import generate_procurement_hash_from_dict
-from app.graph.state import UserRequirements
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -49,7 +49,7 @@ async def run_procurement_task(ctx: dict, *, task_id: str, payload: dict, user_i
                 logger.info(f"[arq_worker] Task {task_id} marked as processing")
                 
                 # Notify SSE subscribers
-                await ctx["redis"].publish(f"task_updates:{task_id}", json.dumps({"status": "processing"}))
+                await ctx["redis"].publish(task_channel(task_id), json.dumps({"status": "processing"}))
 
             # Build requirements object from serialized payload
             requirements = UserRequirements(
@@ -150,7 +150,7 @@ async def run_procurement_task(ctx: dict, *, task_id: str, payload: dict, user_i
                 task_to_update.result = final_result
                 
                 # Notify SSE subscribers
-                await ctx["redis"].publish(f"task_updates:{task_id}", json.dumps({
+                await ctx["redis"].publish(task_channel(task_id), json.dumps({
                     "status": "completed",
                     "result": final_result
                 }))
@@ -170,7 +170,7 @@ async def run_procurement_task(ctx: dict, *, task_id: str, payload: dict, user_i
                 await db.commit()
 
                 # Notify SSE subscribers
-                await ctx["redis"].publish(f"task_updates:{task_id}", json.dumps({
+                await ctx["redis"].publish(task_channel(task_id), json.dumps({
                     "status": "failed",
                     "error": str(e)
                 }))
@@ -195,18 +195,21 @@ class WorkerSettings:
     """ARQ worker configuration."""
 
     functions = [run_procurement_task]
+    queue_name = QUEUE_NAME
+    poll_delay = 1.0        # seconds; keeps idle traffic low on a shared Redis
     on_startup = startup
     on_shutdown = shutdown
 
-    redis_settings = RedisSettings.from_dsn(settings.redis_url)
+    redis_settings = RedisSettings.from_dsn(settings.redis_dsn)
 
     # Retry configuration
+    max_jobs = 1            # one analysis at a time; others wait in the queue
     max_tries = 3           # Retry up to 3 times on failure
-    job_timeout = 600       # 10 minute timeout per job (AI pipeline can be slow, handles API rate limit retries)
+    job_timeout = 900       # 15 minute timeout per job (AI pipeline can be slow, handles API rate limit retries)
     retry_defer_s = 10      # Base delay between retries (ARQ uses exponential backoff)
 
     # Redis Garbage Collection
-    keep_result = 3600      # 1 hour TTL
+    keep_result = 60        # results live in Postgres
     keep_result_forever = False
 
     # Health monitoring

@@ -1,13 +1,13 @@
 """Vendor Enrichment Node for risk signal estimation."""
 
-import asyncio
 import json
 import logging
+from app.exceptions import AIBusyError
 from app.graph.state import ProcurementWorkflowState, VendorData
 from app.llm.groq_client import invoke_llm
 from app.llm.model_router import WorkflowNode, get_model_for_node
 from app.utils.sanitization import clean_llm_output
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wait_exponential
 
 logger = logging.getLogger(__name__)
 MODEL_CFG = get_model_for_node(WorkflowNode.VENDOR_ENRICHMENT)
@@ -41,8 +41,6 @@ async def vendor_enrichment_node(state: ProcurementWorkflowState) -> Procurement
         except Exception as e:
             results.append(e)
         
-        # Small delay to prevent bursting limits
-        await asyncio.sleep(1.5)
 
     enriched = []
     for i, res in enumerate(results):
@@ -59,7 +57,12 @@ async def vendor_enrichment_node(state: ProcurementWorkflowState) -> Procurement
     return state
 
 
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=10), reraise=True)
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(min=1, max=10),
+    retry=retry_if_not_exception_type(AIBusyError),
+    reraise=True,
+)
 async def _enrich_vendor(vendor: VendorData) -> VendorData:
     """Call Groq LLM to enrich a single vendor with risk signals."""
     revenue_line = (
@@ -89,6 +92,7 @@ async def _enrich_vendor(vendor: VendorData) -> VendorData:
         system_prompt=SYSTEM_PROMPT,
         user_prompt=user_prompt,
         temperature=MODEL_CFG.temperature,
+        max_tokens=MODEL_CFG.max_tokens,
     )
     # Strip markdown fences if present
     clean = clean_llm_output(response)

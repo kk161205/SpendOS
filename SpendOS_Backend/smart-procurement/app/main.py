@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
     
     # Initialize ARQ Redis pool
     try:
-        app.state.arq_pool = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+        app.state.arq_pool = await create_pool(RedisSettings.from_dsn(settings.redis_dsn))
         logger.info("ARQ/Redis pool connected.")
     except Exception as e:
         logger.error(f"Failed to connect to Redis/ARQ: {e}")
@@ -127,7 +127,7 @@ async def health_check(
     if hasattr(request.app.state, "arq_pool"):
         try:
             # Simple check to see if the pool is responsive
-            await request.app.state.arq_pool.all_job_definitions()
+            await request.app.state.arq_pool.ping()
             status["services"]["redis"] = "up"
         except Exception as e:
             logger.error(f"Health check: Redis/ARQ connection failed: {e}")

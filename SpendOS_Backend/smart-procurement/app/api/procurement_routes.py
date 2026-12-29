@@ -9,15 +9,16 @@ authenticated user.
 import io
 import csv
 import logging
+import time
 import uuid
 from sqlalchemy import select
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse, JSONResponse
 import json
-import asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.database import get_db
+from app.database import async_session_factory, get_db
 from app.auth import get_current_user
+from app.queue import task_channel
 from app.models.task import ProcurementTask
 from app.models.procurement import ProcurementSession
 from app.services.procurement_service import ProcurementService
@@ -30,6 +31,9 @@ from app.schemas.procurement_schema import (
 )
 
 logger = logging.getLogger(__name__)
+# Seconds between keep-alives (and status re-checks) on the live-update stream
+SSE_HEARTBEAT_SECONDS = 15
+
 router = APIRouter(prefix="/api/procurement", tags=["Procurement"])
 
 @router.post("/analyze", response_model=TaskAcceptedResponse)
@@ -103,54 +107,53 @@ async def task_events(
     task_id: str,
     request: Request,
     current_user: dict = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
 ):
     """
     Server-Sent Events (SSE) endpoint for real-time task updates.
     """
-    async def event_generator():
-        # 1. Check current status in DB first (could already be finished)
-        stmt = select(ProcurementTask).where(
-            ProcurementTask.id == task_id,
-            ProcurementTask.user_id == current_user["user_id"]
-        )
-        res = await db.execute(stmt)
-        task = res.scalar_one_or_none()
-        
+    async def read_status():
+        """Return a finished task's event, None while it runs, or raise LookupError."""
+        async with async_session_factory() as session:
+            task = await session.scalar(
+                select(ProcurementTask).where(
+                    ProcurementTask.id == task_id,
+                    ProcurementTask.user_id == current_user["user_id"],
+                )
+            )
         if not task:
-            yield f"data: {json.dumps({'error': 'Task not found'})}\n\n"
-            return
+            raise LookupError
+        if task.status in ("completed", "failed"):
+            return {"status": task.status, "result": task.result}
+        return None
 
-        if task.status in ["completed", "failed"]:
-            yield f"data: {json.dumps({'status': task.status, 'result': task.result})}\n\n"
-            return
-
-        # 2. Subscribe to Redis for future updates
-        pool = request.app.state.arq_pool
-        async with pool.pubsub() as pubsub:
-            await pubsub.subscribe(f"task_updates:{task_id}")
-            logger.info(f"[sse] Subscribed to task_updates:{task_id}")
-
+    async def event_generator():
+        # Subscribe before reading the status, so an update in between isn't missed
+        channel = task_channel(task_id)
+        async with request.app.state.arq_pool.pubsub() as pubsub:
+            await pubsub.subscribe(channel)
             try:
-                while True:
-                    # Check if client disconnected
-                    if await request.is_disconnected():
-                        logger.info(f"[sse] Client disconnected from {task_id}")
-                        break
+                last_check = float("-inf")
+                while not await request.is_disconnected():
+                    if time.monotonic() - last_check >= SSE_HEARTBEAT_SECONDS:
+                        finished = await read_status()
+                        if finished:
+                            yield f"data: {json.dumps(finished)}\n\n"
+                            return
+                        # A queued or paced analysis can be silent for a while;
+                        # without traffic, proxies close the connection.
+                        yield ": keep-alive\n\n"
+                        last_check = time.monotonic()
 
                     message = await pubsub.get_message(ignore_subscribe_messages=True, timeout=1.0)
                     if message:
                         data = message["data"].decode("utf-8")
                         yield f"data: {data}\n\n"
-                        
-                        # Stop if we reach a terminal state
-                        parsed = json.loads(data)
-                        if parsed.get("status") in ["completed", "failed"]:
-                            break
-                    
-                    await asyncio.sleep(0.1)
+                        if json.loads(data).get("status") in ("completed", "failed"):
+                            return
+            except LookupError:
+                yield f"data: {json.dumps({'error': 'Task not found'})}\n\n"
             finally:
-                await pubsub.unsubscribe(f"task_updates:{task_id}")
+                await pubsub.unsubscribe(channel)
 
     return StreamingResponse(
         event_generator(),

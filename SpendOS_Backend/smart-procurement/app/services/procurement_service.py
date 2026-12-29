@@ -1,15 +1,21 @@
 import logging
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import List, Tuple
+
+from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 
+from app.config import get_settings
+from app.queue import QUEUE_NAME
 from app.models.task import ProcurementTask
 from app.models.procurement import ProcurementSession
 from app.utils.cache_utils import generate_procurement_hash
 
 logger = logging.getLogger(__name__)
+settings = get_settings()
 
 class ProcurementService:
     @staticmethod
@@ -41,13 +47,32 @@ class ProcurementService:
             await db.commit()
             return {"task_id": request_id, "status": "pending"}
 
-        # 2. Cache Miss -> Queue
+        # 2. Cache miss: every new analysis spends shared API quota
+        day_ago = datetime.now(timezone.utc) - timedelta(days=1)
+        started_today = await db.scalar(
+            select(func.count(ProcurementTask.id)).where(
+                ProcurementTask.user_id == user_id,
+                ProcurementTask.cache_key.is_not(None),  # cached answers have none
+                ProcurementTask.created_at > day_ago,
+            )
+        )
+        if started_today >= settings.daily_analysis_limit:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=(
+                    f"This account has used its {settings.daily_analysis_limit} new analyses "
+                    "for today. Past results are still in your history."
+                ),
+            )
+
+        # 3. Queue
         task = ProcurementTask(id=request_id, user_id=user_id, status="pending", cache_key=cache_key)
         db.add(task)
         await db.commit()
 
         await arq_pool.enqueue_job(
             "run_procurement_task",
+            _queue_name=QUEUE_NAME,
             task_id=request_id,
             payload=payload.model_dump(),
             user_id=user_id,
