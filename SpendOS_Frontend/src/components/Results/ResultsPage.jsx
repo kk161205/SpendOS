@@ -3,7 +3,7 @@ import { useLocation, useNavigate, Navigate } from "react-router-dom";
 import VendorRankings from "./VendorRankings";
 import ScoreBreakdown from "./ScoreBreakdown";
 import AIExplanation from "./AIExplanation";
-import { ArrowLeft, Download, Loader2 } from "lucide-react";
+import { ArrowLeft, Download, Info, Loader2 } from "lucide-react";
 import { procurementService } from "../../services/procurementService";
 
 export default function ResultsPage() {
@@ -79,7 +79,7 @@ export default function ResultsPage() {
 
       {/* Tabs Layout */}
       <div className="bg-white rounded-t-xl shadow-sm border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8 px-6" aria-label="Tabs">
+        <nav className="-mb-px flex space-x-8 px-6 overflow-x-auto" aria-label="Tabs">
           {[
             { id: "rankings", name: "Vendor Rankings" },
             { id: "breakdown", name: "Metrics Breakdown" },
@@ -105,6 +105,14 @@ export default function ResultsPage() {
 
       {/* Content Area */}
       <div className="p-6 sm:p-8 bg-white/50 border border-t-0 border-gray-200 rounded-b-xl min-h-[500px] shadow-sm backdrop-blur-md">
+        <p className="mb-6 flex items-start text-sm text-gray-600">
+          <Info className="w-4 h-4 mr-2 mt-0.5 flex-shrink-0 text-brand-600" />
+          <span>
+            Vendors come from web search. Scores and details such as delivery
+            rates, revenue and years in business are AI estimates, so check them
+            with the vendor before you order.
+          </span>
+        </p>
         {activeTab === "rankings" && (
           <VendorRankings vendors={results.ranked_vendors} />
         )}
