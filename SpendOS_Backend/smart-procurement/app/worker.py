@@ -21,7 +21,7 @@ from app.queue import QUEUE_NAME, task_channel
 from app.database import async_session_factory
 from app.graph.procurement_graph import run_procurement_workflow
 from app.graph.state import UserRequirements
-from app.models.procurement import ProcurementSession, VendorResult
+from app.models.procurement import VENDOR_DETAIL_FIELDS, ProcurementSession, VendorResult
 from app.models.task import ProcurementTask
 from app.schemas.procurement_schema import ProcurementAnalysisResponse, VendorScoreResponse
 from app.utils.cache_utils import generate_procurement_hash_from_dict
@@ -110,12 +110,13 @@ async def run_procurement_task(ctx: dict, *, task_id: str, payload: dict, user_i
                 incoterms=requirements.incoterms,
                 delivery_deadline_days=requirements.delivery_deadline_days,
                 ai_explanation=final_state.ai_explanation,
+                scoring_weights=payload.get("scoring_weights"),
                 status="completed"
             )
             db.add(proc_session)
             await db.flush() # Ensure ID is generated
 
-            for vendor_score in final_state.ranked_vendors:
+            for vendor_score, response in zip(final_state.ranked_vendors, vendor_score_responses):
                 vr = VendorResult(
                     session_id=proc_session.id,
                     vendor_id=vendor_score.vendor_data.vendor_id,
@@ -126,6 +127,7 @@ async def run_procurement_task(ctx: dict, *, task_id: str, payload: dict, user_i
                     cost_score=vendor_score.cost_score,
                     rank=vendor_score.rank,
                     explanation=vendor_score.risk_reasoning,
+                    details={field: response[field] for field in VENDOR_DETAIL_FIELDS},
                 )
                 db.add(vr)
 
