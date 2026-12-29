@@ -4,10 +4,22 @@ Procurement Models — store historical procurement session results.
 
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Float, Integer, DateTime, ForeignKey
+from sqlalchemy import Column, String, Float, Integer, DateTime, ForeignKey, JSON
 from sqlalchemy.orm import relationship
 
 from app.database import Base
+
+
+# Parts of an analysis kept in VendorResult.details, named as in the API response
+VENDOR_DETAIL_FIELDS = (
+    "country",
+    "website",
+    "base_price_usd",
+    "reliability_reasoning",
+    "risk_breakdown",
+    "reliability_breakdown",
+    "cost_breakdown",
+)
 
 
 class ProcurementSession(Base):
@@ -25,6 +37,7 @@ class ProcurementSession(Base):
     delivery_deadline_days = Column(Integer, nullable=True)
     status = Column(String, nullable=False, default="completed")
     ai_explanation = Column(String, nullable=True)
+    scoring_weights = Column(JSON, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     # Relationship back to VendorResult
@@ -49,5 +62,6 @@ class VendorResult(Base):
     cost_score = Column(Float, nullable=False)
     rank = Column(Integer, nullable=False)
     explanation = Column(String, nullable=True)
+    details = Column(JSON, nullable=True)  # country, website, reasoning and score breakdowns
 
     session = relationship("ProcurementSession", back_populates="vendor_results")

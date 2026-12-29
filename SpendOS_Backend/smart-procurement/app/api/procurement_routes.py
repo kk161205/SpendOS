@@ -190,6 +190,7 @@ async def get_procurement_history(
         vendor_dicts = []
         for v in s.vendor_results:
             vendor_dicts.append({
+                **(v.details or {}),
                 "vendor_id": v.vendor_id or v.id,
                 "vendor_name": v.vendor_name,
                 "final_score": v.final_score,
@@ -204,6 +205,8 @@ async def get_procurement_history(
             "ranked_vendors": vendor_dicts,
             "total_vendors_evaluated": len(vendor_dicts),
             "ai_explanation": s.ai_explanation,
+            "scoring_weights_used": s.scoring_weights,
+            "product_name": s.product_name,
             "product_category": s.category,
             "budget_usd": s.budget,
             "payment_terms": s.payment_terms,
