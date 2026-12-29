@@ -5,6 +5,9 @@ import { procurementService } from '../../services/procurementService';
 import { validateWeights, validateProductName, validateBudget, validateDeadline, validateQuantity, validateShippingDestination, CATEGORIES, CERTIFICATIONS, PAYMENT_TERMS, INCOTERMS, REGIONS } from './FormValidation';
 import { AlertCircle, ArrowRight, Settings, Package, Sliders, Target } from 'lucide-react';
 
+const MAX_RECONNECTS = 5;
+const RECONNECT_DELAY_MS = 2000;
+
 export default function ProcurementForm() {
   const navigate = useNavigate();
   const { addSession } = useSession();
@@ -38,6 +41,7 @@ export default function ProcurementForm() {
 
   const pollIntervalRef = useRef(null);
   const progressIntervalRef = useRef(null);
+  const reconnectTimerRef = useRef(null);
 
   // cleanup on unmount
   useEffect(() => {
@@ -50,6 +54,7 @@ export default function ProcurementForm() {
         }
       }
       if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
+      if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     };
   }, []);
 
@@ -116,10 +121,10 @@ export default function ProcurementForm() {
 
       const { task_id } = await procurementService.analyze(payload);
       
-      const eventSource = procurementService.getAnalysisEventSource(task_id);
-      pollIntervalRef.current = eventSource;
+      let eventSource;
+      let failedConnections = 0;
 
-      eventSource.onmessage = (event) => {
+      const handleMessage = (event) => {
         try {
           const statusData = JSON.parse(event.data);
           
@@ -170,14 +175,30 @@ export default function ProcurementForm() {
         }
       };
 
-      eventSource.onerror = () => {
+      // Hosts cut long connections, so reconnect. The server sends the result
+      // again if the analysis finished in between.
+      const handleConnectionError = () => {
         eventSource.close();
+        failedConnections += 1;
+        if (failedConnections <= MAX_RECONNECTS) {
+          reconnectTimerRef.current = setTimeout(connect, RECONNECT_DELAY_MS);
+          return;
+        }
         clearInterval(progressIntervalRef.current);
         setError('Lost connection to analysis server. Please check your history in a few moments.');
         setIsSubmitting(false);
         setPollingStatus('');
         setProgress(0);
       };
+
+      const connect = () => {
+        eventSource = procurementService.getAnalysisEventSource(task_id);
+        pollIntervalRef.current = eventSource;
+        eventSource.onopen = () => { failedConnections = 0; };
+        eventSource.onmessage = handleMessage;
+        eventSource.onerror = handleConnectionError;
+      };
+      connect();
 
     } catch (err) {
       clearInterval(progressIntervalRef.current);
